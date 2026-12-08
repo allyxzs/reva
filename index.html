@@ -119,6 +119,10 @@
       <label title="Sticky: casa a partir do lastIndex"><input type="checkbox" data-flag="y"> y <span style="color:var(--muted)">sticky</span></label>
     </div>
     <div class="presets" id="presets"></div>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px;">
+      <button class="copy-btn" id="copy-link" type="button">🔗 Copiar link desta regex</button>
+      <span class="hint" style="margin:0">O endereço da página sempre acompanha a sua regex — dá pra compartilhar e reabrir depois.</span>
+    </div>
     <div id="error"></div>
   </section>
 
@@ -357,6 +361,7 @@ function tokenize(pattern) {
     // literal (agrupa letras seguidas)
     let j = i;
     while (j < pattern.length && !"()[]\\^$.|*+?{}".includes(pattern[j])) j++;
+    if (j === i) j = i + 1; // "{" ou "}" solto é literal em regex válida (ex.: a{b}) — sem isso o tokenizador travava aqui
     const raw = pattern.slice(i, j);
     push(raw, raw.length === 1 ? "o caractere literal '" + raw + "'" : "o texto literal '" + raw + "'", null);
     i = j;
@@ -364,6 +369,76 @@ function tokenize(pattern) {
   }
   return { tokens, groupCount };
 }
+
+/* ---------------- Link compartilhável + salvamento automático ---------------- */
+const STATE_KEY = "reva-state-v1";
+const b64e = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const b64d = s => {
+  try { return decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/")))); }
+  catch (e) { return null; }
+};
+function readState() {
+  const out = {};
+  if (location.hash.length > 1) {
+    const q = new URLSearchParams(location.hash.slice(1));
+    if (q.get("p") !== null) out.pattern = b64d(q.get("p"));
+    if (q.get("f") !== null) out.flags = q.get("f");
+    if (q.get("t") !== null) out.text = b64d(q.get("t"));
+    if (q.get("r") !== null) out.replacement = b64d(q.get("r"));
+    if (out.pattern !== null && out.pattern !== undefined) return out;
+  }
+  try {
+    const saved = JSON.parse(localStorage.getItem(STATE_KEY) || "null");
+    if (saved && typeof saved.pattern === "string") return saved;
+  } catch (e) {}
+  return null;
+}
+function saveState() {
+  const state = {
+    pattern: $("pattern").value,
+    flags: currentFlags(),
+    text: $("text").value,
+    replacement: $("replacement").value,
+  };
+  try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch (e) {}
+  const q = new URLSearchParams();
+  q.set("p", b64e(state.pattern));
+  q.set("f", state.flags);
+  q.set("t", b64e(state.text));
+  q.set("r", b64e(state.replacement));
+  try { history.replaceState(null, "", "#" + q.toString()); } catch (e) {}
+}
+function restoreState() {
+  const s = readState();
+  if (!s) return;
+  if (typeof s.pattern === "string") $("pattern").value = s.pattern;
+  if (typeof s.text === "string") $("text").value = s.text;
+  if (typeof s.replacement === "string") $("replacement").value = s.replacement;
+  if (typeof s.flags === "string") {
+    document.querySelectorAll("#flags input").forEach(i => i.checked = s.flags.includes(i.dataset.flag));
+  }
+}
+$("copy-link").addEventListener("click", async () => {
+  const btn = $("copy-link");
+  saveState();
+  const url = location.href;
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(url);
+    ok = true;
+  } catch (e) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = url; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      ok = document.execCommand("copy");
+      ta.remove();
+    } catch (e2) { ok = false; }
+  }
+  const old = btn.textContent;
+  btn.textContent = ok ? "✅ Link copiado!" : "Não consegui copiar — copie a URL da barra de endereços";
+  setTimeout(() => { btn.textContent = old; }, 2500);
+});
 
 /* ---------------- Execução ---------------- */
 function currentFlags() {
@@ -373,6 +448,7 @@ function run() {
   const pattern = $("pattern").value;
   const text = $("text").value;
   const flags = currentFlags();
+  saveState();
   const errEl = $("error"), hlEl = $("highlight"), mEl = $("matches"),
         exEl = $("explain"), statsEl = $("stats"), legendEl = $("legend"),
         repEl = $("replace-out");
@@ -505,6 +581,9 @@ let timer;
   clearTimeout(timer); timer = setTimeout(run, 150);
 }));
 document.querySelectorAll("#flags input").forEach(i => i.addEventListener("change", run));
+restoreState(); // link compartilhado ou último estado salvo, antes do primeiro teste
+// colar um link de outra regex na aba já aberta também restaura (replaceState não dispara hashchange, então não há loop)
+window.addEventListener("hashchange", () => { restoreState(); run(); });
 run();
 </script>
 </body>

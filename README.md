@@ -68,6 +68,12 @@ Um clique carrega regex + texto de exemplo:
 | Senha forte | `^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$` |
 | Cor hexadecimal | `(#[0-9a-fA-F]{6})` |
 
+### Link compartilhável e salvamento automático
+
+O endereço da página sempre acompanha o seu trabalho: a regex, as flags, o texto de teste e a substituição ficam guardados na URL (em `#p=...&f=...&t=...&r=...`). O botão **🔗 Copiar link desta regex** copia esse endereço — é só mandar para alguém que a pessoa abre o REVA com tudo pronto, sem precisar digitar nada.
+
+E se fechar a aba sem copiar o link, não tem problema: o último estado também é salvo automaticamente no navegador e restaurado quando você voltar. Colar um link de outra regex numa aba já aberta do REVA também funciona — a página troca para o conteúdo do link na hora.
+
 ### Substituição
 
 O campo de substituição mostra a prévia do resultado ao vivo, com suporte a `$1`, `$2`, `$&` (match inteiro), `` $` `` (texto antes) e `$'` (texto depois).
@@ -80,7 +86,8 @@ Regex inválida não quebra nada: o REVA mostra a mensagem de erro do navegador 
 
 - **Arquivo único, zero dependências:** todo o app vive em `index.html` (HTML + CSS + JavaScript puro). Funciona abrindo o arquivo ou no GitHub Pages.
 - **Destaque preciso:** usa a flag `d` (`hasIndices`) do `RegExp` para saber exatamente onde cada grupo começa e termina no texto, sem aproximações.
-- **Explicador próprio:** um tokenizador percorre o padrão e gera a descrição de cada trecho, com a numeração dos grupos na ordem em que os parênteses abrem.
+- **Explicador próprio:** um tokenizador percorre o padrão e gera a descrição de cada trecho, com a numeração dos grupos na ordem em que os parênteses abrem. Chaves soltas (`{`, `}`) são tratadas como literais, então regexes como `a{b}` explicam sem travar.
+- **Link compartilhável:** o estado (regex, flags, texto e substituição) vive na URL e também é salvo no `localStorage` — abrir um link restaura tudo, e trocar o link numa aba aberta restaura na hora.
 - **Tempo de execução:** cada teste mede e exibe quantos milissegundos a regex levou no texto.
 
 ## Guia rápido embutido
